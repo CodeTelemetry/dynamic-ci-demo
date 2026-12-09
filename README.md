@@ -22,7 +22,7 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 
 ## Run the demo
 
-1. Run `python3 fare.py 2` to print a two-zone fare in cents. The project uses Python 3 and Make with no external libraries.
+1. Run `python3 fare.py 2` to print a two-zone fare of 250 cents (200 for the first zone and 50 for the second). The project uses Python 3 and Make with no external libraries.
 2. In a recorded coding session, change the additional-zone price and update its expectations. Run `make unit` and `make integration` as separate commands before pushing.
 3. Open a PR, inspect the first run, then push a README clarification. Compare both Actions runs. A fresh repository in Trunk learning mode can run every job on both pushes.
 4. For a GitHub merge queue, enable the queue in branch settings and require the unit and integration checks. The workflow subscribes to `merge_group` and runs both suites there. It also runs both on main and Trunk queue branch pushes.
