@@ -1,0 +1,45 @@
+{
+  "features": "Observe both fare suites before push",
+  "checks": [
+    {
+      "id": "fare.unit",
+      "name": "Fare unit suite",
+      "category": "unit_test",
+      "enabled": true,
+      "weight": 1,
+      "satisfactionMode": "successful",
+      "minimumOccurrences": 1,
+      "aggregationMode": "once",
+      "repositoryId": "dynamic-ci-demo",
+      "beforePush": true,
+      "matcherRule": {
+        "argumentNormalization": "persisted",
+        "include": {
+          "field": "exactFingerprint",
+          "operator": "equals",
+          "value": "v1|shell|||make|unit||"
+        }
+      }
+    },
+    {
+      "id": "fare.integration",
+      "name": "Fare integration suite",
+      "category": "integration_test",
+      "enabled": true,
+      "weight": 1,
+      "satisfactionMode": "successful",
+      "minimumOccurrences": 1,
+      "aggregationMode": "once",
+      "repositoryId": "dynamic-ci-demo",
+      "beforePush": true,
+      "matcherRule": {
+        "argumentNormalization": "persisted",
+        "include": {
+          "field": "exactFingerprint",
+          "operator": "equals",
+          "value": "v1|shell|||make|integration||"
+        }
+      }
+    }
+  ]
+}

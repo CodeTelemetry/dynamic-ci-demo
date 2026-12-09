@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Usage: scripts/compare [PR number] [owner/repo]
+set -euo pipefail
+repo=${2:-CodeTelemetry/dynamic-ci-demo}
+pr=${1:-1}
+gh pr view "$pr" --repo "$repo" --json url,headRefOid,statusCheckRollup |
+  jq -r '
+    def rows($checks; $name):
+      [$checks[] | select(.name == $name)] |
+      if length == 0 then "  " + $name + ": no check reported"
+      else .[] | "  " + $name + ": " + (.conclusion // .status) + "  " + .detailsUrl end;
+    .statusCheckRollup as $checks |
+    .url, ("Head: " + .headRefOid),
+    "Session policy verdict (open the job summary for the decision):",
+    rows($checks; "codetelemetry/validation"),
+    "Trunk recommendation (open the plan job summary for the reason):",
+    rows($checks; "Trunk Dynamic CI"),
+    "CI execution:", rows($checks; "unit"), rows($checks; "integration")'

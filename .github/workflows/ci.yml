@@ -1,0 +1,50 @@
+name: Fare CI
+on:
+  pull_request:
+  push:
+    branches: [main, 'trunk-merge/**']
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
+jobs:
+  plan:
+    name: Trunk Dynamic CI
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      unit: ${{ steps.filter.outputs.unit }}
+      integration: ${{ steps.filter.outputs.integration }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: filter
+        uses: trunk-io/dynamic-ci@b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e # v1
+        with:
+          token: ${{ secrets.TRUNK_API_TOKEN }}
+          job-keys: unit,integration
+          enable-annotation: true
+
+  unit:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.unit != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: make unit
+
+  integration:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.integration != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: make integration
