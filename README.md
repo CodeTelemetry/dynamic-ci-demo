@@ -2,7 +2,7 @@
 
 A ticket machine calculates a fare from the number of zones traveled. A fare change gives us two independent questions. Did the coding agent run the unit and integration suites before pushing? Which suites did Trunk recommend running again on the pull request?
 
-[Open the example pull request](../../pull/1). Its first push changes the fare calculation. Its second push edits documentation. Open **Checks → Trunk Dynamic CI → Summary** on each run to see the reason for each decision, then compare it with the unit and integration job outcomes. A successful filter job means the action finished. Its summary distinguishes a service recommendation from a fallback.
+[Open the example pull request](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/1). Its first push changes the fare calculation. Its second push edits documentation. Open **Checks → Trunk Dynamic CI → Summary** on each run to see the reason for each decision, then compare it with the unit and integration job outcomes. A successful filter job means the action finished. Its summary distinguishes a service recommendation from a fallback.
 
 ## Read the evidence for one revision
 
