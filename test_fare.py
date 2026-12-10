@@ -15,4 +15,4 @@ class FareTests(unittest.TestCase):
     def test_invalid_trip(self):
         with self.assertRaises(ValueError) as caught:
             fare_cents(0)
-        self.assertIn("received 0", str(caught.exception))
+        self.assertEqual(str(caught.exception), "zones must be positive (received 0)")

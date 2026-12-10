@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      impacts: ${{ steps.session.outputs.impacts }}
       unit: ${{ steps.filter.outputs.unit }}
       integration: ${{ steps.filter.outputs.integration }}
     steps:
@@ -26,9 +27,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - name: Read pre-push session impact
+      - name: Read fare outcomes from CodeTelemetry
         id: session
         env:
+          REPLAY_ID: ${{ vars[format('CODETELEMETRY_REPLAY_PR_{0}', github.event.pull_request.number)] }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: scripts/read-session-impact
@@ -42,7 +44,7 @@ jobs:
 
   unit:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.unit != 'false' }}
+    if: ${{ !cancelled() && (needs.plan.outputs.impacts == '[]' || needs.plan.outputs.impacts == '' || needs.plan.outputs.unit != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -50,7 +52,7 @@ jobs:
 
   integration:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.integration != 'false' }}
+    if: ${{ !cancelled() && (needs.plan.outputs.impacts == '[]' || needs.plan.outputs.impacts == '' || needs.plan.outputs.integration != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

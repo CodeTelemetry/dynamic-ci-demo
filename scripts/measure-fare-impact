@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Replay ticket-machine trips against committed base and head fare programs."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+TRIPS = {"single": 1, "transfer": 2, "long": 5, "zero": 0, "negative": -1}
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def observe(revision, directory):
+    program = Path(directory) / "fare.py"
+    program.write_text(git("show", f"{revision}:fare.py") + "\n")
+    results = {}
+    for trip, zones in TRIPS.items():
+        run = subprocess.run([sys.executable, "-I", str(program), str(zones)],
+                             capture_output=True, text=True, timeout=5)
+        if run.returncode == 0:
+            results[trip] = {"fare": int(run.stdout.strip())}
+        elif run.returncode == 2 and "fare.py: error: " in run.stderr:
+            results[trip] = {"error": run.stderr.split("fare.py: error: ")[-1].strip()}
+        else:
+            raise RuntimeError(f"{trip} did not produce a fare or a usage error")
+    return results
+
+
+if __name__ == "__main__":
+    head = git("rev-parse", "HEAD")
+    base = git("merge-base", "origin/main", head)
+    with tempfile.TemporaryDirectory() as directory:
+        print(json.dumps({"base": base, "head": head, "before": observe(base, directory),
+                          "after": observe(head, directory)}, separators=(",", ":")))
