@@ -17,7 +17,7 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 | Evidence | Where to look | What it tells you |
 | --- | --- | --- |
 | Agent commands | CodeTelemetry session linked by the Grader | Whether each expected command succeeded after the final edit and before push |
-| Scheduling | Trunk plan job summary | Each job's run/skip recommendation or the reason the action ran everything |
+| Scheduling | Trunk plan job summary | Both the Grader-based decision to skip or run the fare suites and Trunk's advisory plan, with each job's run/skip recommendation or the reason the action ran everything |
 | Execution | Unit and integration jobs | Which suites GitHub ran, their test output and exit status |
 
 ## Run the demo
