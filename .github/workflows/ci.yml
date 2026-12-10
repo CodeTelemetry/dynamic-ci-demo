@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   checks: read
   pull-requests: read
@@ -18,24 +19,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      unit: ${{ steps.filter.outputs.unit }}
-      integration: ${{ steps.filter.outputs.integration }}
+      unit_verified: ${{ steps.grader.outputs.unit_verified }}
+      integration_verified: ${{ steps.grader.outputs.integration_verified }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Read per-suite CodeTelemetry evidence
+        id: grader
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: scripts/grader-verdict
       - id: filter
+        if: steps.grader.outputs.uncovered != ''
         uses: trunk-io/dynamic-ci@b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e # v1
         with:
           token: ${{ secrets.TRUNK_API_TOKEN }}
-          job-keys: unit,integration
+          job-keys: ${{ steps.grader.outputs.uncovered }}
           enable-annotation: true
 
   unit:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.unit != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.unit_verified != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -43,7 +52,7 @@ jobs:
 
   integration:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.integration != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.integration_verified != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

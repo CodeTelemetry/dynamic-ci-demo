@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Read the base-owned gate's two independent observations on this exact PR head.
+set -euo pipefail
+: "${GITHUB_REPOSITORY:?}" "${HEAD_SHA:?}" "${PR_NUMBER:?}" "${GITHUB_OUTPUT:?}"
+api="repos/$GITHUB_REPOSITORY/actions"
+jobs='{"jobs":[]}'
+for ((attempt=0; attempt<10; attempt++)); do
+  runs=$(gh api --method GET "$api/workflows/codetelemetry-pr-gate.yml/runs" \
+    -f event=pull_request_target -f head_sha="$HEAD_SHA" -F per_page=100) || break
+  run=$(jq -r --arg sha "$HEAD_SHA" --argjson pr "$PR_NUMBER" '
+    [.workflow_runs[] | select(.head_sha == $sha and
+      any(.pull_requests[]; .number == $pr and .head.sha == $sha))]
+    | max_by(.id) | select(.) | "\(.id)/attempts/\(.run_attempt)"' <<<"$runs")
+  if [[ -n "$run" ]]; then
+    jobs=$(gh api "$api/runs/$run/jobs") || { jobs='{"jobs":[]}'; break; }
+    if jq -e --arg sha "$HEAD_SHA" '
+      [.jobs[] | select(.head_sha == $sha and .status == "completed")
+       | .name] | contains(["codetelemetry/unit","codetelemetry/integration"])' <<<"$jobs" >/dev/null; then
+      break
+    fi
+  fi
+  if ((attempt < 9)); then sleep 7; fi
+done
+
+uncovered=()
+{
+  echo "### Recorded validation on PR #$PR_NUMBER at \`$HEAD_SHA\`"
+  echo
+  echo '| Suite | Pre-push check | PR CI |'
+  echo '| --- | --- | --- |'
+  for suite in unit integration; do
+    verified=false
+    if jq -e --arg name "codetelemetry/$suite" --arg sha "$HEAD_SHA" '
+      [.jobs[] | select(.name == $name and .head_sha == $sha)] |
+      length == 1 and (.[0] | .status == "completed" and .conclusion == "success" and
+        any(.steps[]; .name == "Verified pre-push suite" and .conclusion == "success"))' <<<"$jobs" >/dev/null; then
+      verified=true
+      echo "| $suite | Verified | Skip |"
+    else
+      uncovered+=("$suite")
+      echo "| $suite | Unverified | Run |"
+    fi
+    echo "${suite}_verified=$verified" >> "$GITHUB_OUTPUT"
+  done
+} >> "$GITHUB_STEP_SUMMARY"
+(IFS=,; echo "uncovered=${uncovered[*]}") >> "$GITHUB_OUTPUT"
