@@ -51,10 +51,32 @@ The Trunk workflow passed. The repository’s original combined merge check stil
 
 ## Eval 4 · Sideload pre-push evidence into Trunk
 
-**Question.** Can Trunk weigh a measurement from the coding session itself? On `d3d61d9`, the agent changed the invalid-zone diagnostic. Its instrumented `make unit` run passed all three cases and observed that **one case executed the edited line**. Both integration tests also passed. The pre-push hook attached the measurement to the commit as a Git note. The PR workflow checked the head and merge base and sent Trunk this input:
+**Question.** Can Trunk weigh a measurement from the coding session itself? On `d3d61d9`, the agent changed the invalid-zone diagnostic. Its instrumented `make unit` run passed all three cases and observed that **one case executed the edited line**. Both integration tests also passed.
 
-```json
-[{"source":"fare-unit-tests-reaching-edited-lines","count":1}]
+### How the pre-push count reached Trunk
+
+1. **Local test runner.** During the recorded `make unit`, the instrumented runner counted distinct unit cases that executed edited lines in `fare.py`. It wrote `observed: 3`, `count: 1`, the head SHA and the merge-base SHA to `.git/fare-session-impact.json`. [Measurement code](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/scripts/measure-unit-impact.py#L47-L62)
+2. **Git transport.** Before the branch push, the hook attached those fields as a Git note and pushed `refs/notes/trunk-impact/<head-sha>` to GitHub. The note travels separately from the branch. [Hook](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/.githooks/pre-push#L10-L24)
+3. **Actions step output.** The workflow step named `session` fetched that note, checked the commit and base, and wrote this line to `$GITHUB_OUTPUT`. GitHub made its value available as `steps.session.outputs.impacts`. [Reader](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/scripts/read-session-impact#L7-L18)
+
+   ```text
+   impacts=[{"source":"fare-unit-tests-reaching-edited-lines","count":1}]
+   ```
+
+4. **Trunk API request.** The next step passed that output to the official Trunk action using the YAML below. The action parsed the array into its request body and posted it to `/v2/dynamic-ci/generate-plan` for `unit,integration`. [Demo workflow](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/.github/workflows/ci.yml#L29-L41) · [Trunk input parser](https://github.com/trunk-io/dynamic-ci/blob/b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e/src/inputs.ts#L201-L210)
+
+   ```yaml
+   uses: trunk-io/dynamic-ci@b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e
+   with:
+     token: ${{ secrets.TRUNK_API_TOKEN }}
+     impacts: ${{ steps.session.outputs.impacts }}
+     job-keys: unit,integration
+   ```
+
+**Verify receipt.** In the [Trunk job log](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/job/148886040903), step 3 prints the outgoing count. Step 4 shows the same action input, request ID `fbf6d0a9-451b-4557-8f01-34e99cfc9587`, and Trunk’s response for each job:
+
+```text
+[VOTE_NO_RUN] impact-reach: Change reaches 1 fare-unit-tests-reaching-edited-lines (within 3) for this job.
 ```
 
 The hosted Grader scored the session **100/100**. Trunk received the measured count; the score and transcript stayed in CodeTelemetry. On the first run, Trunk received the input with Impact reach disabled. After enabling the signal and setting the source limit to three (the size of the unit suite), the second run recorded an **impact-reach vote to skip** on each job. The prior pass on the same SHA decided the overall recommendation. Learning mode ran both jobs, and both passed. [PR #11 and hook implementation](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/11) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170667/job/148885393577) · [Trunk signal votes](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/job/148886040903) · [Impact reach documentation](https://github.com/trunk-io/dynamic-ci#impact-reach)
