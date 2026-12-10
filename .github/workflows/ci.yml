@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      unit: ${{ steps.grader.outputs.verdict == 'success' && steps.filter.outputs.unit || 'true' }}
-      integration: ${{ steps.grader.outputs.verdict == 'success' && steps.filter.outputs.integration || 'true' }}
+      # Only these two jobs are covered by the published fare Grader.
+      fare_suites_verified: ${{ steps.grader.outputs.verdict == 'success' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -44,7 +44,7 @@ jobs:
 
   unit:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.unit != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.fare_suites_verified != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -52,7 +52,7 @@ jobs:
 
   integration:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.integration != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.fare_suites_verified != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

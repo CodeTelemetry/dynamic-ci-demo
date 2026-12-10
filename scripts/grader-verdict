@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run in a pull_request job with actions: read. Only a completed gate job
-# from the base-controlled gate workflow can release the previous-result signal.
+# from the base-controlled gate workflow can verify the fare suites for this head.
 set -eu -o pipefail
 : "${GITHUB_REPOSITORY:?}" "${HEAD_SHA:?}" "${PR_NUMBER:?}" "${GITHUB_OUTPUT:?}"
 runs="repos/$GITHUB_REPOSITORY/actions/workflows/codetelemetry-pr-gate.yml/runs"
@@ -24,6 +24,9 @@ for ((attempt=1; attempt<=9; attempt++)); do
         .head_sha == $sha and .status == "completed")]
       | if length == 1 then .[0] else {} end' <<<"$jobs")
     verdict=$(jq -r '.conclusion // "unavailable"' <<<"$job")
+    if [[ "$verdict" == success && $(jq -r .conclusion <<<"$run") != success ]]; then
+      verdict=unavailable
+    fi
     job_url=$(jq -r '.html_url // empty' <<<"$job")
     break
   fi
@@ -43,8 +46,8 @@ if [[ "$verdict" == success ]]; then ignore=; fi
   echo
   if [[ -n "$job_url" ]]; then echo "[Grader job]($job_url)"; echo; fi
   if [[ -z "$ignore" ]]; then
-    echo 'Trunk may use previous-result-on-pr. Its per-job plan applies.'
+    echo 'PR CI skips unit and integration. The fare Grader verified both commands on this head before push. Trunk’s separate recommendation is shown below.'
   else
-    echo 'Trunk ignores previous-result-on-pr. Both suites run regardless of the plan.'
+    echo 'PR CI runs both suites because verified pre-push evidence is unavailable. The Trunk plan excludes previous-result-on-pr.'
   fi
 } >> "$GITHUB_STEP_SUMMARY"
