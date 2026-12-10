@@ -1,6 +1,6 @@
 # CodeTelemetry Grader and Trunk Dynamic CI
 
-Which fare tests should the Trunk Dynamic CI workflow run after a coding agent pushes? CodeTelemetry Grader checks what the agent ran on the commit. Trunk recommends which jobs to run, and GitHub Actions executes the workflow. The three evals use Trunk in learning mode. [Trunk Dynamic CI documentation](https://docs.trunk.io/dynamic-ci/getting-started) · [CodeTelemetry Grader documentation](https://codetelemetry.com/docs/integrations/grader)
+Which fare tests should the Trunk Dynamic CI workflow run after a coding agent pushes? CodeTelemetry Grader checks what the agent ran on the commit. Trunk recommends which jobs to run, and GitHub Actions executes the workflow. The four evals use Trunk in learning mode. [Trunk Dynamic CI documentation](https://docs.trunk.io/dynamic-ci/getting-started) · [CodeTelemetry Grader documentation](https://codetelemetry.com/docs/integrations/grader)
 
 Each eval shows two screenshots. The CodeTelemetry session log shows the recorded tool calls grouped into steps. Select it to open the public replay (free sign-in required). The Trunk screenshot opens the GitHub Actions run for the same commit.
 
@@ -9,6 +9,7 @@ Each eval shows two screenshots. The CodeTelemetry session log shows the recorde
 | [1 · Observe both systems](#eval-1--observe-both-systems) | Unit and integration | Ran | Ran |
 | [2 · Reuse both suites](#eval-2--reuse-both-verified-suites) | Unit and integration | Skipped | Skipped |
 | [3 · Fill the gap](#eval-3--run-only-the-missing-suite) | Unit only | Skipped | Ran |
+| [4 · Sideload session impact](#eval-4--sideload-pre-push-evidence-into-trunk) | Unit and integration, 1 of 3 unit cases reached the edit | Ran | Ran |
 
 ## Eval 1 · Observe both systems
 
@@ -48,6 +49,24 @@ Each eval shows two screenshots. The CodeTelemetry session log shows the recorde
 
 The Trunk workflow passed. The repository’s original combined merge check still required both suites before push, so it scored 50/100 and blocked the merge. [PR #3 results](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/3#issuecomment-7570935532)
 
+## Eval 4 · Sideload pre-push evidence into Trunk
+
+**Question.** Can Trunk weigh a measurement from the coding session itself? On `d3d61d9`, the agent changed the invalid-zone diagnostic. Its instrumented `make unit` run passed all three cases and observed that **one case executed the edited line**. Both integration tests also passed. The pre-push hook attached the measurement to the commit as a Git note. The PR workflow checked the head and merge base and sent Trunk this input:
+
+```json
+[{"source":"fare-unit-tests-reaching-edited-lines","count":1}]
+```
+
+The hosted Grader scored the session **100/100**. Trunk received the measured count; the score and transcript stayed in CodeTelemetry. On the first run, Trunk received the input with Impact reach disabled. After enabling the signal and setting the source limit to three (the size of the unit suite), the second run recorded an **impact-reach vote to skip** on each job. The prior pass on the same SHA decided the overall recommendation. Learning mode ran both jobs, and both passed. [PR #11 and hook implementation](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/11) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170667/job/148885393577) · [Trunk signal votes](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/job/148886040903) · [Impact reach documentation](https://github.com/trunk-io/dynamic-ci#impact-reach)
+
+[CodeTelemetry · Session steps](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/8c7c8aab-ec21-4a76-b5b8-9d4665edf21f?service=claude-code&logView=steps)
+
+[![Recorded unit run for the pre-push impact measurement.](docs/evals/04-sideload-session-steps.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/8c7c8aab-ec21-4a76-b5b8-9d4665edf21f?service=claude-code&logView=steps)
+
+[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/attempts/2)
+
+[![Trunk planner, unit and integration jobs all passed on the second run.](docs/evals/04-sideload-trunk.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/attempts/2)
+
 The Session steps view follows the [Grader lab’s session comparison format](https://github.com/CodeTelemetry/grader-issue-lab#what-the-gate-sees). See also the [HotROD validation comparisons](https://github.com/CodeTelemetry/hotrod#grader-demo).
 
 ## Read the evidence for one revision
@@ -79,4 +98,4 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 
 **CodeTelemetry.** Connect your coding client to the checkout and enable repository observation. Apply the two repository-scoped checks from [the Grader policy](.codetelemetry/grader.json) in your workspace and publish them. Configure the GitHub PR gate for this repository, commit the workspace-generated workflow to the default branch, and follow its GitHub Actions event-policy instructions. The policy file alone does not activate a hosted gate. [Grader documentation](https://codetelemetry.com/docs/integrations/grader) · [Connect client](https://github.com/CodeTelemetry/codetelemetry-mcp) · [PR gate setup](https://codetelemetry.com/docs/integrations/github-pr-gate)
 
-The default branch runs the baseline workflow. The linked PR branches contain the scheduling rules used in evals 2 and 3.
+The default branch runs the baseline workflow. The linked PR branches contain the scheduling rules and pre-push hook used in evals 2 through 4.
