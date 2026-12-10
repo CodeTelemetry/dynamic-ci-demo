@@ -9,7 +9,7 @@ Each eval shows two screenshots. The CodeTelemetry session log shows the recorde
 | [1 · Observe both systems](#eval-1--observe-both-systems) | Unit and integration | Ran | Ran |
 | [2 · Reuse both suites](#eval-2--reuse-both-verified-suites) | Unit and integration | Skipped | Skipped |
 | [3 · Fill the gap](#eval-3--run-only-the-missing-suite) | Unit only | Skipped | Ran |
-| [4 · Sideload hosted session edits](#eval-4--sideload-pre-push-evidence-into-trunk) | Unit and integration, CodeTelemetry recorded 1 edited fare test file | Ran | Ran |
+| [4 · Measure changed fare scenarios](#eval-4--measure-changes-in-ticket-machine-behavior) | Unit, integration and five base/head fare comparisons | Ran | Ran |
 
 ## Eval 1 · Observe both systems
 
@@ -49,34 +49,23 @@ Each eval shows two screenshots. The CodeTelemetry session log shows the recorde
 
 The Trunk workflow passed. The repository’s original combined merge check still required both suites before push, so it scored 50/100 and blocked the merge. [PR #3 results](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/3#issuecomment-7570935532)
 
-## Eval 4 · Sideload pre-push evidence into Trunk
+## Eval 4 · Measure changes in ticket-machine behavior
 
-**Question.** Can Trunk weigh data retrieved from CodeTelemetry itself? On `74b0da7`, CodeTelemetry Public recorded a successful edit to `test_fare.py`. During the push, the hook queried that hosted replay and counted how many of this demo’s two fare test files were both edited in the session and changed on the branch. **One file matched.** The session also passed four unit tests and two integration tests. [Recorded session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/19ba7070-22c8-4dc9-be8f-29e3097c6f9f?service=claude-code&logView=steps) · [Demo PR](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/11)
+**Which passenger trips actually changed?** On `5ddfdeb`, a recorded session executed five ticket-machine scenarios against the merge base and the PR head. Zero-zone and negative-zone trips displayed a new rejection message that includes the supplied zone count. The three valid trips still cost 200, 275 and 500 cents. **Two of five scenarios changed.** The session also passed four unit tests and two integration tests. The hosted Grader scored the commit 100/100. [Measurement code](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/5ddfdeba82b48f52fdad701418911e047c2c3894/scripts/measure-fare-impact) · [Public replay](https://codetelemetry.com/public/sessions/pub_afJWZ-FgOyuLrATWpZUzUJLZ1cllYG5qL_QkU_8ByE4) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48487127619/job/148949500004)
 
-### How the pre-push count reached Trunk
+The Trunk job reads the published CodeTelemetry replay over HTTP. The repository variable `CODETELEMETRY_REPLAY_PR_11` selects the recording. The reader requires the recorded base and head to match this PR, verifies the five pairs of outcomes, and counts the differences. It passes this JSON to the official action’s `impacts` input. [Replay reader](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/5ddfdeba82b48f52fdad701418911e047c2c3894/scripts/read-session-impact) · [Trunk workflow](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/5ddfdeba82b48f52fdad701418911e047c2c3894/.github/workflows/ci.yml) · [Trunk impact reach](https://github.com/trunk-io/dynamic-ci#impact-reach)
 
-1. The pre-push hook calls `python3 scripts/codetelemetry-impact.py "$head"`. The script makes an authenticated GET to CodeTelemetry’s workspace session timeline for the recording UUID. It reads successful `Edit` and `Write` events, deduplicates their changed test-file paths, and requires the session to have recorded the pushed HEAD after the edits. [Hook](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/.githooks/pre-push) · [Replay API call and counting code](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/scripts/codetelemetry-impact.py#L20-L78)
-2. The hook pushes a Git note for the commit containing the replay UUID, commit identities, matched filenames and count. CI checks the note against the PR head and merge base and exports the following `impacts` value. [Reader](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/scripts/read-session-impact)
+```json
+[{"source":"codetelemetry-changed-fare-scenarios","count":2}]
+```
 
-   ```json
-   [{"source":"codetelemetry-edited-fare-test-files","count":1}]
-   ```
+On the same commit, the first run had no replay selected and sent `[]`. The rerun fetched the measured outcomes from CodeTelemetry. The second attempt sent the count before a source limit had been configured and Trunk listed no impact vote. For the third attempt, we set the largest narrow change to one scenario. Trunk returned **`[VOTE_RUN] impact-reach` for both jobs** because two scenarios exceeded that limit. Its final recommendation was still **skip both** because both jobs had already passed on this exact commit. Learning mode ran both suites and they passed. [Run before configuring the limit](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48487132282/job/148957418431) [Control run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48487132282/attempts/1) · [Trunk’s response](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48487132282/job/148958228206)
 
-3. The Trunk action receives the JSON through `impacts: ${{ steps.session.outputs.impacts }}`. Trunk’s response for **each** job included this vote. The source limit is two, the number of fare test files. [Workflow](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/.github/workflows/ci.yml#L29-L41) · [Trunk request and votes](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471843406/job/148897731967)
+**Removing the replay-selection step.** A production integration could add an impact field to the existing CodeTelemetry PR gate response. GitHub already sends the repository and exact head to that endpoint with an OIDC token. The backend would resolve the graded session and return the merge base, head, source, count and evidence link. The trusted planner would pass the matching impact to Trunk and require both suites when evidence is unavailable. This demo uses the public replay endpoint and a repository variable. [CodeTelemetry PR gate](https://codetelemetry.com/docs/integrations/github-pr-gate)
 
-   ```text
-   [VOTE_NO_RUN] impact-reach: Change reaches 1 codetelemetry-edited-fare-test-files (within 2) for this job.
-   ```
+[![CodeTelemetry session steps with the recorded five-trip comparison expanded.](docs/evals/04-runtime-session-steps.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3350b57f-c8f3-42f5-ba60-e842cae1ec2a?service=claude-code&logView=steps)
 
-Trunk recommended skipping both jobs, citing the recorded edit count, the prior successful PR run, and pass history. Learning mode executed both suites and both passed. The hosted Grader’s separate score was 100/100. The sideload uses session edit evidence; the score and transcript are outside the Trunk request. [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471840539/job/148897724713)
-
-[CodeTelemetry · Session steps](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/19ba7070-22c8-4dc9-be8f-29e3097c6f9f?service=claude-code&logView=steps)
-
-[![CodeTelemetry session for the test file edit and the pre-push hook.](docs/evals/04-hosted-edit-session-steps.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/19ba7070-22c8-4dc9-be8f-29e3097c6f9f?service=claude-code&logView=steps)
-
-[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471843406/attempts/1)
-
-[![Trunk plan and both passing jobs for the hosted session input.](docs/evals/04-hosted-edit-trunk.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471843406/attempts/1)
+[![Trunk Dynamic CI and the two fare jobs on the run with the published replay.](docs/evals/04-runtime-trunk.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48487132282/attempts/3)
 
 The Session steps view follows the [Grader lab’s session comparison format](https://github.com/CodeTelemetry/grader-issue-lab#what-the-gate-sees). See also the [HotROD validation comparisons](https://github.com/CodeTelemetry/hotrod#grader-demo).
 
@@ -109,4 +98,4 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 
 **CodeTelemetry.** Connect your coding client to the checkout and enable repository observation. Apply the two repository-scoped checks from [the Grader policy](.codetelemetry/grader.json) in your workspace and publish them. Configure the GitHub PR gate for this repository, commit the workspace-generated workflow to the default branch, and follow its GitHub Actions event-policy instructions. The policy file alone does not activate a hosted gate. [Grader documentation](https://codetelemetry.com/docs/integrations/grader) · [Connect client](https://github.com/CodeTelemetry/codetelemetry-mcp) · [PR gate setup](https://codetelemetry.com/docs/integrations/github-pr-gate)
 
-The default branch runs the baseline workflow. The linked PR branches contain the scheduling rules and pre-push hook used in evals 2 through 4.
+The default branch runs the baseline workflow. The linked PR branches contain the scheduling rules and runtime impact measurement used in evals 2 through 4.
