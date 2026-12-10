@@ -6,15 +6,13 @@ case "$2" in
   https://github.com/CodeTelemetry/dynamic-ci-demo.git|git@github.com:CodeTelemetry/dynamic-ci-demo.git) ;;
   *) exit 0 ;;
 esac
-receipt=$(git rev-parse --git-path fare-session-impact.json)
+[[ -n "${CODETELEMETRY_SESSION_ID:-}" ]] || exit 0
 while read -r local_ref head remote_ref remote_old; do
-  [[ "$remote_ref" == refs/heads/codex/sideload-session-impact && -f "$receipt" ]] || continue
+  [[ "$remote_ref" == refs/heads/codex/sideload-session-impact ]] || continue
   [[ "$head" =~ ^[0-9a-f]{40}$ ]] || continue
-  payload=$(jq -ce --arg head "$head" 'select(.head==$head and (.base|test("^[0-9a-f]{40}$")) and
-    (.observed|type=="number" and floor==. and .>0 and .<=10000) and
-    (.count|type=="number" and floor==. and .>=0) and .count<=.observed) |
-    {head,base,observed,count}' "$receipt") || continue
-  ref="refs/notes/trunk-impact/$head"
+  payload=$(python3 scripts/codetelemetry-impact.py "$head")
+  echo "Hosted CodeTelemetry observation: $payload" >&2
+  ref="refs/notes/codetelemetry-impact/$head"
   if git show-ref --verify --quiet "$ref"; then
     [[ "$(git notes --ref="$ref" show "$head")" == "$payload" ]] || exit 1
   else

@@ -52,17 +52,9 @@ The Session steps view follows the [Grader lab’s session comparison format](ht
 
 ## Eval 4 · Sideload a recorded session measurement
 
-On this branch, `FARE_SESSION_IMPACT=1 make unit` runs the normal unit suite and measures each test case that executes an added or modified line in `fare.py` relative to the merge base with `origin/main`. It saves the count, test total and commit identities under Git’s local metadata. Deleted lines and integration behavior are outside this measure.
+The hook reads the hosted CodeTelemetry Public session timeline. It counts distinct changed fare test files with successful Edit or Write events and requires a recorded HEAD matching the push after those edits. This measures the reach of recorded edits across the two fare test files.
 
-The opt-in pre-push hook publishes the small measurement as a Git note for the exact SHA before the branch push. Fare CI checks the head and merge base, then submits the count to the official Trunk action as the `fare-unit-tests-reaching-edited-lines` impact source. Missing or mismatched evidence supplies an empty impact list. Trunk weighs any enabled signals and returns the per-job plan. The hosted Grader separately verifies the required commands. The note is author-reported telemetry, and contains no session transcript or credential.
-
-To reproduce in a clean checkout of this demo branch, fetch `origin/main`, commit the change and use:
-
-```sh
-FARE_SESSION_IMPACT=1 make unit
-make integration
-git -c core.hooksPath=.githooks push origin codex/sideload-session-impact
-```
+Set `CODETELEMETRY_SESSION_ID` to the recording session UUID and `CODETELEMETRY_TOKEN_FILE` to a private file holding a valid dashboard bearer token for a user who can read the replay. Fetch `origin/main`, commit the edit, run both suites and record the head and clean-tree checks. Push with `git -c core.hooksPath=.githooks push origin codex/sideload-session-impact`. The hook queries CodeTelemetry, then publishes the session ID, head, base, matching filenames and count in a Git note. CI sends the source and count to Trunk.
 
 [Trunk impact reach](https://github.com/trunk-io/dynamic-ci#impact-reach)
 
