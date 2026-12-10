@@ -46,11 +46,19 @@ concurrency:
 
 jobs:
   validation:
-    name: codetelemetry/validation
+    # The existing required check keeps its workspace binding. PR #3 also
+    # requests independent observations for the two fare suites.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event.pull_request.number == 3 && '[{"suite":"validation","grader":""},{"suite":"unit","grader":"g-ce874ce08a45"},{"suite":"integration","grader":"g-a72f975c99c0"}]' || '[{"suite":"validation","grader":""}]') }}
+    name: codetelemetry/${{ matrix.suite }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Ask CodeTelemetry for the verdict
+        id: grade
+        continue-on-error: ${{ matrix.suite != 'validation' }}
         env:
           CODETELEMETRY_URL: "https://codetelemetry.com"
           CODETELEMETRY_GATE: "Txmgewg_x2LLGesZwkfyGg"
@@ -58,7 +66,7 @@ jobs:
           # default Grader. Set the repository variable CODETELEMETRY_GRADER to
           # a Grader's id (CodeTelemetry, Graders), or put an expression here to
           # choose one by base branch.
-          CODETELEMETRY_GRADER: ${{ vars.CODETELEMETRY_GRADER }}
+          CODETELEMETRY_GRADER: ${{ matrix.grader || vars.CODETELEMETRY_GRADER }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
@@ -149,3 +157,10 @@ jobs:
           done
           echo "::error::CodeTelemetry did not reach a verdict in time. Re-run this job to try again."
           exit 1
+      # Suite jobs use continue-on-error on the grade step, so the job itself
+      # concludes green whatever the verdict. The CI planner therefore reads
+      # this step: it runs only when the suite Grader succeeded for this PR
+      # head, and is skipped otherwise.
+      - name: Verified pre-push suite
+        if: matrix.suite != 'validation' && steps.grade.outcome == 'success'
+        run: echo "The hosted suite Grader verified this PR head."
