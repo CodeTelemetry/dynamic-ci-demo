@@ -6,6 +6,9 @@ class FareTests(unittest.TestCase):
     def test_first_zone(self):
         self.assertEqual(fare_cents(1), 200)
 
+    def test_two_zones(self):
+        self.assertEqual(fare_cents(2), 275)
+
     def test_additional_zones(self):
         self.assertEqual(fare_cents(3), 350)
 
