@@ -9,7 +9,7 @@ Each eval shows two screenshots. The CodeTelemetry session log shows the recorde
 | [1 · Observe both systems](#eval-1--observe-both-systems) | Unit and integration | Ran | Ran |
 | [2 · Reuse both suites](#eval-2--reuse-both-verified-suites) | Unit and integration | Skipped | Skipped |
 | [3 · Fill the gap](#eval-3--run-only-the-missing-suite) | Unit only | Skipped | Ran |
-| [4 · Sideload session impact](#eval-4--sideload-pre-push-evidence-into-trunk) | Unit and integration, 1 of 3 unit cases reached the edit | Ran | Ran |
+| [4 · Sideload hosted session edits](#eval-4--sideload-pre-push-evidence-into-trunk) | Unit and integration, CodeTelemetry recorded 1 edited fare test file | Ran | Ran |
 
 ## Eval 1 · Observe both systems
 
@@ -51,43 +51,32 @@ The Trunk workflow passed. The repository’s original combined merge check stil
 
 ## Eval 4 · Sideload pre-push evidence into Trunk
 
-**Question.** Can Trunk weigh a measurement from the coding session itself? On `d3d61d9`, the agent changed the invalid-zone diagnostic. Its instrumented `make unit` run passed all three cases and observed that **one case executed the edited line**. Both integration tests also passed.
+**Question.** Can Trunk weigh data retrieved from CodeTelemetry itself? On `74b0da7`, CodeTelemetry Public recorded a successful edit to `test_fare.py`. During the push, the hook queried that hosted replay and counted how many of this demo’s two fare test files were both edited in the session and changed on the branch. **One file matched.** The session also passed four unit tests and two integration tests. [Recorded session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/19ba7070-22c8-4dc9-be8f-29e3097c6f9f?service=claude-code&logView=steps) · [Demo PR](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/11)
 
 ### How the pre-push count reached Trunk
 
-1. **Local test runner.** During the recorded `make unit`, the instrumented runner counted distinct unit cases that executed edited lines in `fare.py`. It wrote `observed: 3`, `count: 1`, the head SHA and the merge-base SHA to `.git/fare-session-impact.json`. [Measurement code](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/scripts/measure-unit-impact.py#L47-L62)
-2. **Git transport.** Before the branch push, the hook attached those fields as a Git note and pushed `refs/notes/trunk-impact/<head-sha>` to GitHub. The note travels separately from the branch. [Hook](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/.githooks/pre-push#L10-L24)
-3. **Actions step output.** The workflow step named `session` fetched that note, checked the commit and base, and wrote this line to `$GITHUB_OUTPUT`. GitHub made its value available as `steps.session.outputs.impacts`. [Reader](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/scripts/read-session-impact#L7-L18)
+1. The pre-push hook calls `python3 scripts/codetelemetry-impact.py "$head"`. The script makes an authenticated GET to CodeTelemetry’s workspace session timeline for the recording UUID. It reads successful `Edit` and `Write` events, deduplicates their changed test-file paths, and requires the session to have recorded the pushed HEAD after the edits. [Hook](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/.githooks/pre-push) · [Replay API call and counting code](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/scripts/codetelemetry-impact.py#L20-L78)
+2. The hook pushes a Git note for the commit containing the replay UUID, commit identities, matched filenames and count. CI checks the note against the PR head and merge base and exports the following `impacts` value. [Reader](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/scripts/read-session-impact)
+
+   ```json
+   [{"source":"codetelemetry-edited-fare-test-files","count":1}]
+   ```
+
+3. The Trunk action receives the JSON through `impacts: ${{ steps.session.outputs.impacts }}`. Trunk’s response for **each** job included this vote. The source limit is two, the number of fare test files. [Workflow](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/74b0da7129e67276aa440ea92b4fc55974d012d2/.github/workflows/ci.yml#L29-L41) · [Trunk request and votes](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471843406/job/148897731967)
 
    ```text
-   impacts=[{"source":"fare-unit-tests-reaching-edited-lines","count":1}]
+   [VOTE_NO_RUN] impact-reach: Change reaches 1 codetelemetry-edited-fare-test-files (within 2) for this job.
    ```
 
-4. **Trunk API request.** The next step passed that output to the official Trunk action using the YAML below. The action parsed the array into its request body and posted it to `/v2/dynamic-ci/generate-plan` for `unit,integration`. [Demo workflow](https://github.com/CodeTelemetry/dynamic-ci-demo/blob/d3d61d928089f561f8e26b0ed3a14e2d48242576/.github/workflows/ci.yml#L29-L41) · [Trunk input parser](https://github.com/trunk-io/dynamic-ci/blob/b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e/src/inputs.ts#L201-L210)
+Trunk recommended skipping both jobs, citing the recorded edit count, the prior successful PR run, and pass history. Learning mode executed both suites and both passed. The hosted Grader’s separate score was 100/100. The sideload uses session edit evidence; the score and transcript are outside the Trunk request. [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471840539/job/148897724713)
 
-   ```yaml
-   uses: trunk-io/dynamic-ci@b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e
-   with:
-     token: ${{ secrets.TRUNK_API_TOKEN }}
-     impacts: ${{ steps.session.outputs.impacts }}
-     job-keys: unit,integration
-   ```
+[CodeTelemetry · Session steps](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/19ba7070-22c8-4dc9-be8f-29e3097c6f9f?service=claude-code&logView=steps)
 
-**Verify receipt.** In the [Trunk job log](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/job/148886040903), step 3 prints the outgoing count. Step 4 shows the same action input, request ID `fbf6d0a9-451b-4557-8f01-34e99cfc9587`, and Trunk’s response for each job:
+[![CodeTelemetry session for the test file edit and the pre-push hook.](docs/evals/04-hosted-edit-session-steps.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/19ba7070-22c8-4dc9-be8f-29e3097c6f9f?service=claude-code&logView=steps)
 
-```text
-[VOTE_NO_RUN] impact-reach: Change reaches 1 fare-unit-tests-reaching-edited-lines (within 3) for this job.
-```
+[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471843406/attempts/1)
 
-The hosted Grader scored the session **100/100**. Trunk received the measured count; the score and transcript stayed in CodeTelemetry. On the first run, Trunk received the input with Impact reach disabled. After enabling the signal and setting the source limit to three (the size of the unit suite), the second run recorded an **impact-reach vote to skip** on each job. The prior pass on the same SHA decided the overall recommendation. Learning mode ran both jobs, and both passed. [PR #11 and hook implementation](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/11) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170667/job/148885393577) · [Trunk signal votes](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/job/148886040903) · [Impact reach documentation](https://github.com/trunk-io/dynamic-ci#impact-reach)
-
-[CodeTelemetry · Session steps](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/8c7c8aab-ec21-4a76-b5b8-9d4665edf21f?service=claude-code&logView=steps)
-
-[![Recorded unit run for the pre-push impact measurement.](docs/evals/04-sideload-session-steps.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/8c7c8aab-ec21-4a76-b5b8-9d4665edf21f?service=claude-code&logView=steps)
-
-[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/attempts/2)
-
-[![Trunk planner, unit and integration jobs all passed on the second run.](docs/evals/04-sideload-trunk.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48468170668/attempts/2)
+[![Trunk plan and both passing jobs for the hosted session input.](docs/evals/04-hosted-edit-trunk.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48471843406/attempts/1)
 
 The Session steps view follows the [Grader lab’s session comparison format](https://github.com/CodeTelemetry/grader-issue-lab#what-the-gate-sees). See also the [HotROD validation comparisons](https://github.com/CodeTelemetry/hotrod#grader-demo).
 
