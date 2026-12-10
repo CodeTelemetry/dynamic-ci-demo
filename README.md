@@ -35,6 +35,8 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 
 ## How the Grader informs Trunk
 
+See it in action on [PR #2](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/2): open the Trunk job summary and compare the Grader verdict shown there with the job's per-suite recommendations.
+
 On each PR push, Fare CI looks up the CodeTelemetry gate workflow for the same PR number and head SHA. A successful validation job lets Trunk use its `previous-result-on-pr` signal. Any other verdict sends that signal in the action’s `ignore-signals` input and runs both fare suites. A pass gives Trunk the scheduling decision for each suite.
 
 The lookup waits about one minute for the gate. A missing result or an API error runs the suites immediately after the lookup ends. The Trunk job summary shows the head SHA, the observed verdict, and the signal policy before the per-job recommendations. Merge queue and main runs always execute both suites.
