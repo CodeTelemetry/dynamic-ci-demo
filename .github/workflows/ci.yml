@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   checks: read
   pull-requests: read
 
@@ -18,24 +19,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      unit: ${{ steps.filter.outputs.unit }}
-      integration: ${{ steps.filter.outputs.integration }}
+      # Only these two jobs are covered by the published fare Grader.
+      fare_suites_verified: ${{ steps.grader.outputs.verdict == 'success' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Read the Grader verdict for this PR head
+        id: grader
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: scripts/grader-verdict
       - id: filter
         uses: trunk-io/dynamic-ci@b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e # v1
         with:
           token: ${{ secrets.TRUNK_API_TOKEN }}
+          ignore-signals: ${{ steps.grader.outputs.ignore_signals }}
           job-keys: unit,integration
           enable-annotation: true
 
   unit:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.unit != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.fare_suites_verified != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -43,7 +52,7 @@ jobs:
 
   integration:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.integration != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.fare_suites_verified != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
