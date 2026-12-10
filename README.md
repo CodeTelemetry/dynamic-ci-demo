@@ -2,7 +2,7 @@
 
 Which fare tests should the Trunk Dynamic CI workflow run after a coding agent pushes? CodeTelemetry Grader checks what the agent ran on the commit. Trunk recommends which jobs to run, and GitHub Actions executes the workflow. The three evals use Trunk in learning mode. [Trunk Dynamic CI documentation](https://docs.trunk.io/dynamic-ci/getting-started) · [CodeTelemetry Grader documentation](https://codetelemetry.com/docs/integrations/grader)
 
-Each annotated panel pairs the recorded pre-push commands on the left with the Grader verdict, Trunk plan, and GitHub job results on the right. Select a panel to replay the session in CodeTelemetry Public (free sign-in required), or select the workflow screenshot to open the GitHub run. All timestamps in the panels are UTC.
+Each annotated panel pairs the recorded pre-push commands on the left with the Grader verdict, Trunk plan, and GitHub job results on the right. Select a panel to replay the session in CodeTelemetry Public (free sign-in required), or follow the run link below it to inspect the original GitHub evidence. All timestamps in the panels are UTC.
 
 | Eval | Recorded before push | Unit job in Trunk workflow | Integration job in Trunk workflow |
 | --- | --- | --- | --- |
@@ -16,9 +16,9 @@ Each annotated panel pairs the recorded pre-push commands on the left with the G
 
 [Replay the CodeTelemetry Public session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/370b3068-9182-4f03-8618-d720d330acea?service=claude-code)
 
-[![Recorded commands for eval 1. Four unit tests and two integration tests passed before the clean commit was pushed.](docs/evals/01-recorded-session.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/370b3068-9182-4f03-8618-d720d330acea?service=claude-code)
+[![Recorded commands for eval 1. Four unit tests and two integration tests passed before the clean commit was pushed.](docs/evals/01-observe-both-grader-lab.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/370b3068-9182-4f03-8618-d720d330acea?service=claude-code)
 
-[![Eval 1 GitHub Actions run. Trunk Dynamic CI, unit and integration all succeeded.](docs/evals/01-advisory.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438317666/attempts/1)
+[View the original workflow run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438317666/attempts/1)
 
 ## Eval 2 · Reuse both verified suites
 
@@ -26,9 +26,9 @@ Each annotated panel pairs the recorded pre-push commands on the left with the G
 
 [Replay the CodeTelemetry Public session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3f0179ff-3cf7-4488-85fa-e9f65443a57a?service=claude-code)
 
-[![Recorded commands for eval 2. Three unit tests and two integration tests passed between matching clean HEAD checks.](docs/evals/02-recorded-session.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3f0179ff-3cf7-4488-85fa-e9f65443a57a?service=claude-code)
+[![Recorded commands for eval 2. Three unit tests and two integration tests passed between matching clean HEAD checks.](docs/evals/02-reuse-both-grader-lab.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3f0179ff-3cf7-4488-85fa-e9f65443a57a?service=claude-code)
 
-[![Eval 2 GitHub Actions run. The planner succeeded and both unit and integration were skipped.](docs/evals/02-reuse-both.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441093707/attempts/1)
+[View the original workflow run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441093707/attempts/1)
 
 ## Eval 3 · Run only the missing suite
 
@@ -36,9 +36,9 @@ Each annotated panel pairs the recorded pre-push commands on the left with the G
 
 [Replay the CodeTelemetry Public session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/fc4edd28-6f98-44ed-b03c-bf3be55e2859?service=claude-code)
 
-[![Recorded commands for eval 3. Only the three unit tests ran between the clean HEAD checks and the push.](docs/evals/03-recorded-session.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/fc4edd28-6f98-44ed-b03c-bf3be55e2859?service=claude-code)
+[![Recorded commands for eval 3. Only the three unit tests ran between the clean HEAD checks and the push.](docs/evals/03-run-missing-grader-lab.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/fc4edd28-6f98-44ed-b03c-bf3be55e2859?service=claude-code)
 
-[![Eval 3 GitHub Actions run. Unit was skipped and integration ran successfully.](docs/evals/03-run-missing.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/attempts/1)
+[View the original workflow run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/attempts/1)
 
 The Trunk workflow passed. The repository’s original combined merge check still required both suites before push, so it scored 50/100 and blocked the merge. [PR #3 results](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/3#issuecomment-7570935532)
 
