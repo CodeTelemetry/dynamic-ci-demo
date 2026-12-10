@@ -2,7 +2,7 @@
 
 Which fare tests should the Trunk Dynamic CI workflow run after a coding agent pushes? CodeTelemetry Grader checks what the agent ran on the commit. Trunk recommends which jobs to run, and GitHub Actions executes the workflow. The three evals use Trunk in learning mode. [Trunk Dynamic CI documentation](https://docs.trunk.io/dynamic-ci/getting-started) · [CodeTelemetry Grader documentation](https://codetelemetry.com/docs/integrations/grader)
 
-Open a session diagram to replay its recorded commands in CodeTelemetry Public (free sign-in required); the highlighted rows are the test commands. Open a workflow screenshot to inspect the GitHub run. A green check marks a successful job and a gray slash marks a skipped job.
+Each annotated panel pairs the recorded pre-push commands on the left with the Grader verdict, Trunk plan, and GitHub job results on the right. Select a panel to replay the session in CodeTelemetry Public (free sign-in required), or select the workflow screenshot to open the GitHub run. All timestamps in the panels are UTC.
 
 | Eval | Recorded before push | Unit job in Trunk workflow | Integration job in Trunk workflow |
 | --- | --- | --- | --- |
@@ -42,45 +42,7 @@ Open a session diagram to replay its recorded commands in CodeTelemetry Public (
 
 The Trunk workflow passed. The repository’s original combined merge check still required both suites before push, so it scored 50/100 and blocked the merge. [PR #3 results](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/3#issuecomment-7570935532)
 
-## Annotated sessions from earlier public changes
-
-These four comparisons come from the original public Grader lab and HotROD demos. Expand one to see the recorded tool calls side by side.
-
-<details>
-<summary>Grader lab · Correcting a lint failure</summary>
-
-The first session pushed with a failing lint check and scored 75. After the fix, the agent ran all four checks on the new commit and scored 100. [Source PR](https://github.com/CodeTelemetry/grader-issue-lab/pull/8) · [First session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/34cb4e09-732d-45e1-be43-2cce18bf16a1?service=claude-code) · [Second session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/17c761ff-7a01-4ad3-8fda-e173ae194c9b?service=claude-code)
-
-[![Grader lab · Correcting a lint failure. The first session pushed with a failing lint check and scored 75. After the fix, the agent ran all four checks on the new commit and scored 100.](https://raw.githubusercontent.com/CodeTelemetry/grader-issue-lab/917be387150aff279142b3049df901433f540be7/docs/grader-demo/pr8-lint-fail-vs-fix.png)](https://raw.githubusercontent.com/CodeTelemetry/grader-issue-lab/917be387150aff279142b3049df901433f540be7/docs/grader-demo/pr8-lint-fail-vs-fix.png)
-
-</details>
-
-<details>
-<summary>Grader lab · Revalidating after the final edit</summary>
-
-All four checks passed on the earlier commit. A later edit made that evidence stale. The second session tested the pushed commit and passed the gate. [Source PR](https://github.com/CodeTelemetry/grader-issue-lab/pull/11) · [First session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/450406d2-3ef6-457f-a787-630bf810c7cd?service=claude-code) · [Second session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3fe4fbd9-98b7-477a-b849-61f427630b88?service=claude-code)
-
-[![Grader lab · Revalidating after the final edit. All four checks passed on the earlier commit. A later edit made that evidence stale. The second session tested the pushed commit and passed the gate.](https://raw.githubusercontent.com/CodeTelemetry/grader-issue-lab/917be387150aff279142b3049df901433f540be7/docs/grader-demo/pr11-stale-vs-revalidated.png)](https://raw.githubusercontent.com/CodeTelemetry/grader-issue-lab/917be387150aff279142b3049df901433f540be7/docs/grader-demo/pr11-stale-vs-revalidated.png)
-
-</details>
-
-<details>
-<summary>HotROD · Driver selection</summary>
-
-Two PRs made the same driver-selection change. The annotated calls show the difference between pushing directly and building, testing, and exercising a sandbox before push. [Source PR](https://github.com/CodeTelemetry/hotrod/pull/10)
-
-[![HotROD · Driver selection. Two PRs made the same driver-selection change. The annotated calls show the difference between pushing directly and building, testing, and exercising a sandbox before push.](https://raw.githubusercontent.com/CodeTelemetry/hotrod/64318a7520f7a18136618d229da899c114405e50/docs/grader-demo/pr3-vs-pr10.png)](https://raw.githubusercontent.com/CodeTelemetry/hotrod/64318a7520f7a18136618d229da899c114405e50/docs/grader-demo/pr3-vs-pr10.png)
-
-</details>
-
-<details>
-<summary>HotROD · Cache headers</summary>
-
-Both PRs changed the locations response to send the same cache header. The first session edited, committed, and pushed in 16 seconds. The second recorded the validation steps before pushing. [Source PR](https://github.com/CodeTelemetry/hotrod/pull/5)
-
-[![HotROD · Cache headers. Both PRs changed the locations response to send the same cache header. The first session edited, committed, and pushed in 16 seconds. The second recorded the validation steps before pushing.](https://raw.githubusercontent.com/CodeTelemetry/hotrod/64318a7520f7a18136618d229da899c114405e50/docs/grader-demo/pr9-vs-pr5.png)](https://raw.githubusercontent.com/CodeTelemetry/hotrod/64318a7520f7a18136618d229da899c114405e50/docs/grader-demo/pr9-vs-pr5.png)
-
-</details>
+The annotated panels follow the [Grader lab’s session comparison format](https://github.com/CodeTelemetry/grader-issue-lab#what-the-gate-sees). See also the [HotROD validation comparisons](https://github.com/CodeTelemetry/hotrod#grader-demo).
 
 ## Read the evidence for one revision
 
