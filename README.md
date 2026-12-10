@@ -2,7 +2,7 @@
 
 Which fare tests should the Trunk Dynamic CI workflow run after a coding agent pushes? CodeTelemetry Grader checks what the agent ran on the commit. Trunk recommends which jobs to run, and GitHub Actions executes the workflow. The three evals use Trunk in learning mode. [Trunk Dynamic CI documentation](https://docs.trunk.io/dynamic-ci/getting-started) · [CodeTelemetry Grader documentation](https://codetelemetry.com/docs/integrations/grader)
 
-Each annotated panel pairs the recorded pre-push commands on the left with the Grader verdict, Trunk plan, and GitHub job results on the right. Select a panel to replay the session in CodeTelemetry Public (free sign-in required), or follow the run link below it to inspect the original GitHub evidence. All timestamps in the panels are UTC.
+Each annotated panel pairs the recorded pre-push commands on the left with the Grader verdict, Trunk plan, and GitHub job results on the right. Select the CodeTelemetry panel to replay the session (free sign-in required). Select the Trunk screenshot to inspect that run in GitHub Actions. All timestamps in the panels are UTC.
 
 | Eval | Recorded before push | Unit job in Trunk workflow | Integration job in Trunk workflow |
 | --- | --- | --- | --- |
@@ -14,31 +14,37 @@ Each annotated panel pairs the recorded pre-push commands on the left with the G
 
 **Question.** What happens when CodeTelemetry and Trunk report independently? On `97ca8e8`, the recorded session passed four unit tests and two integration tests. The combined Grader scored 100/100. Trunk recommended skipping both jobs based on the previous successful PR run and the small diff. In learning mode, both jobs ran and passed. [PR #1](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/1#issuecomment-7570316914) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438311874/job/148782924338)
 
-[Replay the CodeTelemetry Public session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/370b3068-9182-4f03-8618-d720d330acea?service=claude-code)
+[CodeTelemetry Grader · Public session replay](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/370b3068-9182-4f03-8618-d720d330acea?service=claude-code)
 
 [![Recorded commands for eval 1. Four unit tests and two integration tests passed before the clean commit was pushed.](docs/evals/01-observe-both-grader-lab.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/370b3068-9182-4f03-8618-d720d330acea?service=claude-code)
 
-[View the original workflow run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438317666/attempts/1)
+[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438317666/attempts/1)
+
+[![Both unit and integration ran in the Trunk workflow on GitHub Actions.](docs/evals/01-advisory.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438317666/attempts/1)
 
 ## Eval 2 · Reuse both verified suites
 
 **Question.** Can the Trunk workflow skip both jobs when the Grader verifies both suites on the exact commit? On `704487d`, the session passed three unit tests and two integration tests before pushing. The Grader scored 100/100. The Trunk workflow used that verdict to skip both jobs on the first run. Trunk independently recommended skipping both. **Five tests ran locally, zero repeated in the Trunk workflow.** [PR #2](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/2#issuecomment-7570696234) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441090504/job/148792662845)
 
-[Replay the CodeTelemetry Public session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3f0179ff-3cf7-4488-85fa-e9f65443a57a?service=claude-code)
+[CodeTelemetry Grader · Public session replay](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3f0179ff-3cf7-4488-85fa-e9f65443a57a?service=claude-code)
 
 [![Recorded commands for eval 2. Three unit tests and two integration tests passed between matching clean HEAD checks.](docs/evals/02-reuse-both-grader-lab.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/3f0179ff-3cf7-4488-85fa-e9f65443a57a?service=claude-code)
 
-[View the original workflow run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441093707/attempts/1)
+[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441093707/attempts/1)
+
+[![Both verified suites skipped in the Trunk workflow on GitHub Actions.](docs/evals/02-reuse-both.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441093707/attempts/1)
 
 ## Eval 3 · Run only the missing suite
 
 **Question.** Can the Trunk workflow fill one gap in the agent’s validation? On `e4c36d9`, the session ran only the three unit tests. The unit Grader scored 100/100 and the integration Grader scored 0/100. The planner sent only `integration` to Trunk. Trunk favored a historical skip, but the workflow required the uncovered suite to run. **Three tests ran locally and two in the Trunk workflow.** [Unit verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442786036/job/148798698614) · [Integration verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442786036/job/148798699262) · [Trunk request](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/job/148798589022)
 
-[Replay the CodeTelemetry Public session](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/fc4edd28-6f98-44ed-b03c-bf3be55e2859?service=claude-code)
+[CodeTelemetry Grader · Public session replay](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/fc4edd28-6f98-44ed-b03c-bf3be55e2859?service=claude-code)
 
 [![Recorded commands for eval 3. Only the three unit tests ran between the clean HEAD checks and the push.](docs/evals/03-run-missing-grader-lab.png)](https://codetelemetry.com/open/tm_a1865a26b3660565ee000033c54ab9b3/sessions/fc4edd28-6f98-44ed-b03c-bf3be55e2859?service=claude-code)
 
-[View the original workflow run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/attempts/1)
+[Trunk Dynamic CI · GitHub Actions run](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/attempts/1)
+
+[![Unit skipped and integration ran in the Trunk workflow on GitHub Actions.](docs/evals/03-run-missing.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/attempts/1)
 
 The Trunk workflow passed. The repository’s original combined merge check still required both suites before push, so it scored 50/100 and blocked the merge. [PR #3 results](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/3#issuecomment-7570935532)
 
