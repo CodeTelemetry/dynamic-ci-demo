@@ -5,7 +5,7 @@ import argparse
 def fare_cents(zones):
     if zones < 1:
         raise ValueError("zones must be positive")
-    return 200 + 75 * (zones - 1)
+    return 200 + 50 * (zones - 1)
 
 
 if __name__ == "__main__":
