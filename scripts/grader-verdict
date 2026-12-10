@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run in a pull_request job with actions: read. Only a completed gate job
+# from the base-controlled gate workflow can release the previous-result signal.
+set -eu -o pipefail
+: "${GITHUB_REPOSITORY:?}" "${HEAD_SHA:?}" "${PR_NUMBER:?}" "${GITHUB_OUTPUT:?}"
+runs="repos/$GITHUB_REPOSITORY/actions/workflows/codetelemetry-pr-gate.yml/runs"
+verdict=unavailable
+job_url=
+for ((attempt=1; attempt<=9; attempt++)); do
+  if ! response=$(gh api --method GET "$runs" -f event=pull_request_target \
+    -f head_sha="$HEAD_SHA" -F per_page=100); then
+    break
+  fi
+  run=$(jq -c --arg sha "$HEAD_SHA" --argjson pr "$PR_NUMBER" '
+    [.workflow_runs[] | select(.head_sha == $sha and
+      any(.pull_requests[]; .number == $pr and .head.sha == $sha))]
+    | max_by(.id) // empty' <<<"$response")
+  if [[ -n "$run" && $(jq -r .status <<<"$run") == completed ]]; then
+    id=$(jq -r .id <<<"$run")
+    revision=$(jq -r .run_attempt <<<"$run")
+    jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/attempts/$revision/jobs") || break
+    job=$(jq -c --arg sha "$HEAD_SHA" '
+      [.jobs[] | select(.name == "codetelemetry/validation" and
+        .head_sha == $sha and .status == "completed")]
+      | if length == 1 then .[0] else {} end' <<<"$jobs")
+    verdict=$(jq -r '.conclusion // "unavailable"' <<<"$job")
+    job_url=$(jq -r '.html_url // empty' <<<"$job")
+    break
+  fi
+  verdict=pending
+  if ((attempt < 9)); then sleep 7; fi
+done
+ignore=previous-result-on-pr
+if [[ "$verdict" == success ]]; then ignore=; fi
+{
+  echo "verdict=$verdict"
+  echo "ignore_signals=$ignore"
+} >> "$GITHUB_OUTPUT"
+{
+  echo "### CodeTelemetry input to Trunk"
+  echo
+  echo "PR #$PR_NUMBER at \`$HEAD_SHA\` · Grader **$verdict**"
+  echo
+  if [[ -n "$job_url" ]]; then echo "[Grader job]($job_url)"; echo; fi
+  if [[ -z "$ignore" ]]; then
+    echo 'Trunk may use previous-result-on-pr. Its per-job plan applies.'
+  else
+    echo 'Trunk ignores previous-result-on-pr. Both suites run regardless of the plan.'
+  fi
+} >> "$GITHUB_STEP_SUMMARY"

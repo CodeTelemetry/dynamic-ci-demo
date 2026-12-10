@@ -33,4 +33,8 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 
 **CodeTelemetry.** Connect your coding client to the checkout and enable repository observation. Apply the two repository-scoped checks from [the Grader policy](.codetelemetry/grader.json) in your workspace and publish them. Configure the GitHub PR gate for this repository, commit the workspace-generated workflow to the default branch, and follow its GitHub Actions event-policy instructions. The policy file alone does not activate a hosted gate. [Connect client](https://github.com/CodeTelemetry/codetelemetry-mcp) · [PR gate setup](https://codetelemetry.com/docs/integrations/github-pr-gate)
 
-The two products meet at the PR revision. The Grader result is displayed alongside the Trunk plan. It is independent of Trunk's decision inputs and cannot skip a test job.
+## How the Grader informs Trunk
+
+On each PR push, Fare CI looks up the CodeTelemetry gate workflow for the same PR number and head SHA. A successful validation job lets Trunk use its `previous-result-on-pr` signal. Any other verdict sends that signal in the action’s `ignore-signals` input and runs both fare suites. A pass gives Trunk the scheduling decision for each suite.
+
+The lookup waits about one minute for the gate. A missing result or an API error runs the suites immediately after the lookup ends. The Trunk job summary shows the head SHA, the observed verdict, and the signal policy before the per-job recommendations. Merge queue and main runs always execute both suites.
