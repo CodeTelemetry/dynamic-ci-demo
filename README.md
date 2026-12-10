@@ -1,8 +1,32 @@
 # Agent validation and Dynamic CI
 
-A ticket machine calculates a fare from the number of zones traveled. A fare change gives us two independent questions. Did the coding agent run the unit and integration suites before pushing? Which suites did Trunk recommend running again on the pull request?
+When a coding agent tests a change before pushing, which tests should PR CI repeat? These three evals use the same fare calculator, the CodeTelemetry Public workspace, and Trunk Dynamic CI in learning mode. Each screenshot shows the actual GitHub Actions run. A green check marks a job that ran successfully. A gray slash marks a skipped job.
 
-[Open the example pull request](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/1). Its first push changes the fare calculation. Its second push edits documentation. Open **Checks → Trunk Dynamic CI → Summary** on each run to see the reason for each decision, then compare it with the unit and integration job outcomes. A successful filter job means the action finished. Its summary distinguishes a service recommendation from a fallback.
+| Eval | Recorded before push | Unit job in PR CI | Integration job in PR CI |
+| --- | --- | --- | --- |
+| [1 · Observe both systems](#eval-1--observe-both-systems) | Unit and integration | Ran | Ran |
+| [2 · Reuse both suites](#eval-2--reuse-both-verified-suites) | Unit and integration | Skipped | Skipped |
+| [3 · Fill the gap](#eval-3--run-only-the-missing-suite) | Unit only | Skipped | Ran |
+
+## Eval 1 · Observe both systems
+
+**Question.** What happens when CodeTelemetry and Trunk report independently? On `97ca8e8`, the recorded session passed four unit tests and two integration tests. The combined Grader scored 100/100. Trunk recommended skipping both jobs based on the previous successful PR run and the small diff. In learning mode, both jobs ran and passed. [PR #1](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/1#issuecomment-7570316914) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438311874/job/148782924338)
+
+[![Eval 1 GitHub Actions run. Trunk Dynamic CI, unit and integration all succeeded.](docs/evals/01-advisory.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48438317666/attempts/1)
+
+## Eval 2 · Reuse both verified suites
+
+**Question.** Can both PR jobs skip when the Grader verifies both suites on the exact commit? On `704487d`, the session passed three unit tests and two integration tests before pushing. The Grader scored 100/100. The PR workflow used that verdict to skip both jobs on the first run. Trunk independently recommended skipping both. **Five tests ran locally, zero repeated in PR CI.** [PR #2](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/2#issuecomment-7570696234) · [Grader verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441090504/job/148792662845)
+
+[![Eval 2 GitHub Actions run. The planner succeeded and both unit and integration were skipped.](docs/evals/02-reuse-both.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48441093707/attempts/1)
+
+## Eval 3 · Run only the missing suite
+
+**Question.** Can CI fill one gap in the agent’s validation? On `e4c36d9`, the session ran only the three unit tests. The unit Grader scored 100/100 and the integration Grader scored 0/100. The planner sent only `integration` to Trunk. Trunk favored a historical skip, but the workflow required the uncovered suite to run. **Three tests ran locally and two in CI.** [Unit verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442786036/job/148798698614) · [Integration verdict](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442786036/job/148798699262) · [Trunk request](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/job/148798589022)
+
+[![Eval 3 GitHub Actions run. Unit was skipped and integration ran successfully.](docs/evals/03-run-missing.png)](https://github.com/CodeTelemetry/dynamic-ci-demo/actions/runs/48442792982/attempts/1)
+
+Fare CI passed. The repository’s original combined merge check still required both suites before push, so it scored 50/100 and blocked the merge. [PR #3 results](https://github.com/CodeTelemetry/dynamic-ci-demo/pull/3#issuecomment-7570935532)
 
 ## Read the evidence for one revision
 
@@ -33,4 +57,4 @@ The report prints the PR head, the CodeTelemetry verdict when available, the Tru
 
 **CodeTelemetry.** Connect your coding client to the checkout and enable repository observation. Apply the two repository-scoped checks from [the Grader policy](.codetelemetry/grader.json) in your workspace and publish them. Configure the GitHub PR gate for this repository, commit the workspace-generated workflow to the default branch, and follow its GitHub Actions event-policy instructions. The policy file alone does not activate a hosted gate. [Connect client](https://github.com/CodeTelemetry/codetelemetry-mcp) · [PR gate setup](https://codetelemetry.com/docs/integrations/github-pr-gate)
 
-The two products meet at the PR revision. The Grader result is displayed alongside the Trunk plan. It is independent of Trunk's decision inputs and cannot skip a test job.
+The default branch runs the baseline workflow. The linked PR branches contain the scheduling rules used in evals 2 and 3.
