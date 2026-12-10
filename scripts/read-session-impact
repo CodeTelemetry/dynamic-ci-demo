@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fetch data only. GitHub runs tests normally if matching evidence is unavailable.
+set -eu -o pipefail
+impacts='[]'
+ref="refs/notes/trunk-impact/$HEAD_SHA"
+base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+if git fetch --quiet --no-tags origin "$ref:$ref" &&
+   blob=$(git notes --ref="$ref" list "$HEAD_SHA") &&
+   [[ $(git cat-file -s "$blob") -le 1024 ]]; then
+  note=$(git cat-file blob "$blob")
+  impacts=$(jq -ce --arg head "$HEAD_SHA" --arg base "$base" '
+    select(.head==$head and .base==$base and
+      (.observed|type=="number" and floor==. and .>0 and .<=10000) and
+      (.count|type=="number" and floor==. and .>=0) and .count<=.observed) |
+    [{source:"fare-unit-tests-reaching-edited-lines",count:.count}]' <<<"$note") || impacts='[]'
+fi
+echo "impacts=$impacts" >> "$GITHUB_OUTPUT"
+echo "Trunk impacts for $HEAD_SHA: $impacts" | tee -a "$GITHUB_STEP_SUMMARY"

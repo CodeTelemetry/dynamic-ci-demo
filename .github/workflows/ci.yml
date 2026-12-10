@@ -26,10 +26,17 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - name: Read pre-push session impact
+        id: session
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: scripts/read-session-impact
       - id: filter
         uses: trunk-io/dynamic-ci@b663a10c10bc4f10c2e09cffc8d6972ac0e5e79e # v1
         with:
           token: ${{ secrets.TRUNK_API_TOKEN }}
+          impacts: ${{ steps.session.outputs.impacts }}
           job-keys: unit,integration
           enable-annotation: true
 

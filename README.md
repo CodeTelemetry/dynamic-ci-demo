@@ -50,6 +50,22 @@ The Trunk workflow passed. The repository’s original combined merge check stil
 
 The Session steps view follows the [Grader lab’s session comparison format](https://github.com/CodeTelemetry/grader-issue-lab#what-the-gate-sees). See also the [HotROD validation comparisons](https://github.com/CodeTelemetry/hotrod#grader-demo).
 
+## Eval 4 · Sideload a recorded session measurement
+
+On this branch, `FARE_SESSION_IMPACT=1 make unit` runs the normal unit suite and measures each test case that executes an added or modified line in `fare.py` relative to the merge base with `origin/main`. It saves the count, test total and commit identities under Git’s local metadata. Deleted lines and integration behavior are outside this measure.
+
+The opt-in pre-push hook publishes the small measurement as a Git note for the exact SHA before the branch push. Fare CI checks the head and merge base, then submits the count to the official Trunk action as the `fare-unit-tests-reaching-edited-lines` impact source. Missing or mismatched evidence supplies an empty impact list. Trunk weighs any enabled signals and returns the per-job plan. The hosted Grader separately verifies the required commands. The note is author-reported telemetry, and contains no session transcript or credential.
+
+To reproduce in a clean checkout of this demo branch, fetch `origin/main`, commit the change and use:
+
+```sh
+FARE_SESSION_IMPACT=1 make unit
+make integration
+git -c core.hooksPath=.githooks push origin codex/sideload-session-impact
+```
+
+[Trunk impact reach](https://github.com/trunk-io/dynamic-ci#impact-reach)
+
 ## Read the evidence for one revision
 
 With GitHub CLI authenticated and jq installed, run:

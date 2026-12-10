@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Opt in for the demo checkout. A note ref carries the observation ahead of the branch.
+set -euo pipefail
+[[ "$1" == origin ]] || exit 0
+case "$2" in
+  https://github.com/CodeTelemetry/dynamic-ci-demo.git|git@github.com:CodeTelemetry/dynamic-ci-demo.git) ;;
+  *) exit 0 ;;
+esac
+receipt=$(git rev-parse --git-path fare-session-impact.json)
+while read -r local_ref head remote_ref remote_old; do
+  [[ "$remote_ref" == refs/heads/codex/sideload-session-impact && -f "$receipt" ]] || continue
+  [[ "$head" =~ ^[0-9a-f]{40}$ ]] || continue
+  payload=$(jq -ce --arg head "$head" 'select(.head==$head and (.base|test("^[0-9a-f]{40}$")) and
+    (.observed|type=="number" and floor==. and .>0 and .<=10000) and
+    (.count|type=="number" and floor==. and .>=0) and .count<=.observed) |
+    {head,base,observed,count}' "$receipt") || continue
+  ref="refs/notes/trunk-impact/$head"
+  if git show-ref --verify --quiet "$ref"; then
+    [[ "$(git notes --ref="$ref" show "$head")" == "$payload" ]] || exit 1
+  else
+    git notes --ref="$ref" add -m "$payload" "$head"
+  fi
+  # This inner push sends only the note. Never force-replace published evidence.
+  git -c core.hooksPath=/dev/null push origin "$ref:$ref"
+done
