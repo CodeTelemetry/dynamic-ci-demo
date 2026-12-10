@@ -1,1 +1,1 @@
-After the final edit and before pushing, run `make unit` and `make integration` separately so the recording identifies each successful suite.
+For the per-suite demo, run your selected fare suite after the final edit and commit, on a clean tree, before pushing. Record HEAD and clean git status before and after testing. CI covers each suite whose pre-push check lacks verification. For the unit-only scenario run `make unit` locally and leave `make integration` to CI.
