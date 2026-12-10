@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Translate a published CodeTelemetry tool result into Trunk impact reach."""
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+import urllib.request
+
+SOURCE = "codetelemetry-changed-fare-scenarios"
+TRIPS = {"single", "transfer", "long", "zero", "negative"}
+
+
+def impact(page, base, head):
+    if page.get("state") != "ready" or page.get("source", {}).get("coverage", {}).get("historyCapped"):
+        raise ValueError("complete recording unavailable")
+    if page["window"]["remaining"]["after"]:
+        raise ValueError("recording exceeds the demo page limit")
+    matches = [event for event in page["events"] if event.get("name") == "Bash"
+               and event.get("detail") == "$ scripts/measure-fare-impact"]
+    if not matches or matches[-1].get("outcome") != "succeeded":
+        raise ValueError("no successful final measurement")
+    blocks = [block for block in matches[-1]["blocks"] if block["role"] == "output"]
+    if len(blocks) != 1 or any(blocks[0]["completeness"].get(key) for key in
+                                ("captureTruncated", "storageTruncated", "privacyWithheld", "responseShortened")):
+        raise ValueError("measurement output incomplete")
+    data = json.loads(blocks[0]["text"])
+    if data["base"] != base or data["head"] != head:
+        raise ValueError("recorded revisions differ from this pull request")
+    before, after = data["before"], data["after"]
+    for observations in (before, after):
+        if set(observations) != TRIPS:
+            raise ValueError("incomplete trip cohort")
+        for result in observations.values():
+            if not (set(result) == {"fare"} and type(result["fare"]) is int or
+                    set(result) == {"error"} and isinstance(result["error"], str) and result["error"]):
+                raise ValueError("invalid observation")
+    return sorted(trip for trip in TRIPS if before[trip] != after[trip])
+
+
+def read(public_id):
+    if not re.fullmatch(r"pub_[A-Za-z0-9_-]{20,96}", public_id):
+        raise ValueError("no published replay selected")
+    url = f"https://codetelemetry.com/api/public/sessions/{public_id}/events"
+    req = urllib.request.Request(url, data=b'{"kinds":["tool"],"limit":50}',
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=15) as response:
+        body = response.read(1024 * 1024 + 1)
+    if len(body) > 1024 * 1024:
+        raise ValueError("recording exceeds the demo size limit")
+    return json.loads(body)
+
+
+def main():
+    impacts = []
+    try:
+        head = os.environ["HEAD_SHA"]
+        base = subprocess.check_output(["git", "merge-base", os.environ["BASE_SHA"], head], text=True).strip()
+        public_id = os.environ.get("REPLAY_ID", "")
+        trips = impact(read(public_id), base, head)
+        impacts = [{"source": SOURCE, "count": len(trips)}]
+        message = (f"[Recorded fare comparison](https://codetelemetry.com/public/sessions/{public_id}) "
+                   f"for `{head}` against `{base}`. Changed {len(trips)}/{len(TRIPS)} trips "
+                   f"({', '.join(trips) or 'none'}).")
+    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
+        print(f"Measurement unavailable ({type(error).__name__}).", file=sys.stderr)
+        message = "No verified runtime measurement for this revision. Both suites are required."
+    payload = json.dumps(impacts, separators=(",", ":"))
+    print(message, f"Trunk impacts: {payload}", sep="\n")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
+        print(f"impacts={payload}", file=out)
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as out:
+        print(message, f"\nTrunk impacts: `{payload}`", file=out)
+
+
+if __name__ == "__main__":
+    main()
